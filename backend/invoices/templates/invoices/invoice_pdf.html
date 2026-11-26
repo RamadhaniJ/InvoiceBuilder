@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>{% if invoice.invoice_type == "PROFORMA_INVOICE" %}Proforma Invoice{% else %}Invoice{% endif %} {{ invoice.invoice_code }}</title>
+<style>
+    @page {
+        size: A4;
+        margin: 0;
+    }
+
+    * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+
+    html,
+    body {
+        width: 210mm;
+        height: 297mm;
+        background-color: #FFFFFF;
+        color: #111827;
+        font-family: "Inter", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, "Liberation Sans", sans-serif;
+        font-size: 12px;
+        line-height: 1.45;
+        -webkit-font-smoothing: antialiased;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+
+    .page {
+        width: 210mm;
+        height: 297mm;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        padding: 14mm 16mm;
+        box-sizing: border-box;
+        background-color: #FFFFFF;
+    }
+
+    .content-top {
+        display: flex;
+        flex-direction: column;
+    }
+
+    /* ══════════ HEADER ROW ══════════ */
+    .header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        padding-bottom: 16px;
+        border-bottom: 1px solid #E5E7EB;
+        margin-bottom: 16px;
+        gap: 20px;
+    }
+
+    .company-block {
+        max-width: 54%;
+    }
+
+    .logo-wrap {
+        margin-bottom: 5px;
+    }
+
+    .logo-wrap img {
+        display: block;
+        max-height: 56px;
+        max-width: 190px;
+        width: auto;
+        height: auto;
+        object-fit: contain;
+    }
+
+    .logo-monogram {
+        width: 46px;
+        height: 46px;
+        border-radius: 6px;
+        background-color: #18181B;
+        border-bottom: 3px solid #DC2626;
+        color: #FFFFFF;
+        font-size: 20px;
+        font-weight: 700;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        letter-spacing: 0.04em;
+    }
+
+    .company-name {
+        font-size: 13px;
+        font-weight: 700;
+        color: #111827;
+        letter-spacing: 0.01em;
+        margin-bottom: 2px;
+    }
+
+    .company-meta {
+        font-size: 10.5px;
+        color: #4B5563;
+        line-height: 1.45;
+    }
+
+    .company-meta-line {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 12px;
+    }
+
+    .company-meta strong {
+        color: #111827;
+        font-weight: 600;
+    }
+
+    .invoice-title-block {
+        text-align: right;
+        flex-shrink: 0;
+    }
+
+    .doc-title {
+        font-size: 28px;
+        font-weight: 300;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: #111827;
+        line-height: 1.1;
+        padding-bottom: 8px;
+        border-bottom: 2px solid #DC2626;
+        display: inline-block;
+        margin-bottom: 8px;
+    }
+
+    .doc-title.is-proforma {
+        font-size: 23px;
+        letter-spacing: 0.07em;
+    }
+
+    .invoice-no {
+        font-size: 12.5px;
+        font-weight: 700;
+        color: #DC2626;
+        letter-spacing: 0.02em;
+        margin-bottom: 2px;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .invoice-date {
+        font-size: 11px;
+        color: #4B5563;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .invoice-date strong {
+        color: #111827;
+        font-weight: 600;
+    }
+
+    /* ══════════ BILLED TO & PROJECT META ROW ══════════ */
+    .meta-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 24px;
+        margin-bottom: 18px;
+    }
+
+    .billed-to {
+        width: 50%;
+    }
+
+    .project-meta {
+        width: 46%;
+        text-align: right;
+    }
+
+    .section-eyebrow {
+        font-size: 9.5px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        color: #DC2626;
+        margin-bottom: 5px;
+    }
+
+    .client-name {
+        font-size: 14px;
+        font-weight: 700;
+        color: #111827;
+        margin-bottom: 2px;
+    }
+
+    .client-company {
+        font-size: 11.5px;
+        font-weight: 600;
+        color: #374151;
+        margin-bottom: 3px;
+    }
+
+    .meta-detail {
+        font-size: 11px;
+        color: #4B5563;
+        line-height: 1.45;
+        word-break: break-word;
+    }
+.project-meta {
+        width: 45%;
+        text-align: left;
+    }
+
+    .project-grid {
+        display: grid;
+        width: 100%;
+        grid-template-columns: auto 1fr;
+        column-gap: 16px;
+        row-gap: 4px;
+        font-size: 11px;
+        align-items: baseline;
+    }
+
+    .project-grid .lbl {
+        color: #6B7280;
+        font-weight: 500;
+        text-align: left;
+        white-space: nowrap;
+    }
+
+    .project-grid .val {
+        color: #111827;
+        font-weight: 600;
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+    }
+    
+
+    /* ══════════ MINIMALIST HIGH-CONTRAST TABLE ══════════ */
+    .items-wrap {
+        margin-bottom: 16px;
+    }
+
+    table.items {
+        width: 100%;
+        border-collapse: separate;
+        border-spacing: 0;
+    }
+
+    table.items thead th {
+        background-color: #18181B;
+        color: #FFFFFF;
+        font-size: 9.5px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        padding: 9px 12px;
+        text-align: left;
+    }
+
+    table.items thead th:first-child {
+        border-top-left-radius: 6px;
+        border-bottom-left-radius: 6px;
+        /* box-shadow: inset 4px 0 0 #DC2626; */
+        padding-left: 16px;
+    }
+
+    table.items thead th:last-child {
+        border-top-right-radius: 6px;
+        border-bottom-right-radius: 6px;
+    }
+
+    table.items thead th.num,
+    table.items tbody td.num {
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+    }
+
+    table.items tbody td {
+        padding: 9px 12px;
+        font-size: 11.5px;
+        color: #111827;
+        border-bottom: 1px solid #E5E7EB;
+        background-color: #FFFFFF;
+        vertical-align: top;
+    }
+
+    table.items tbody td:first-child {
+        padding-left: 16px;
+    }
+
+    .item-title {
+        font-weight: 600;
+        color: #111827;
+    }
+
+    .item-total {
+        font-weight: 700;
+        color: #111827;
+    }
+
+    .empty-cell {
+        text-align: center;
+        color: #6B7280;
+        font-style: italic;
+        padding: 16px 12px !important;
+    }
+
+    /* ══════════ SUMMARY & SCOPE SPLIT ROW ══════════ */
+    .lower-split {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 24px;
+        margin-top: 2px;
+    }
+
+    .lower-left {
+        width: 49%;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .scope-box {
+        padding-top: 4px;
+    }
+
+    .scope-list {
+        list-style: none;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+    }
+
+    .scope-list li {
+        font-size: 10.5px;
+        color: #374151;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        line-height: 1.35;
+    }
+
+    .scope-dot {
+        width: 5px;
+        height: 5px;
+        border-radius: 50%;
+        background-color: #DC2626;
+        flex-shrink: 0;
+    }
+
+    .scope-done {
+        font-size: 8.5px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: #111827;
+        background-color: #F3F4F6;
+        border: 1px solid #E5E7EB;
+        padding: 1px 5px;
+        border-radius: 3px;
+        margin-left: auto;
+        flex-shrink: 0;
+    }
+
+    .progress-box {
+        padding-top: 4px;
+    }
+
+    .progress-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 10px;
+        margin-bottom: 4px;
+    }
+
+    .progress-header .lbl {
+        font-weight: 600;
+        color: #4B5563;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        font-size: 9px;
+    }
+
+    .progress-header .pct {
+        font-weight: 700;
+        color: #111827;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .progress-track {
+        width: 100%;
+        height: 5px;
+        background-color: #F3F4F6;
+        border-radius: 999px;
+        overflow: hidden;
+    }
+
+    .progress-fill {
+        height: 100%;
+        max-width: 100%;
+        background-color: #DC2626;
+        border-radius: 999px;
+    }
+
+    /* ══════════ RIGHT-ALIGNED FINANCIAL SUMMARY ══════════ */
+    .summary-box {
+        width: 45%;
+        margin-left: auto;
+    }
+
+    .summary-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 6px 8px;
+        font-size: 11px;
+        border-bottom: 1px solid #F3F4F6;
+    }
+
+    .summary-row .lbl {
+        color: #4B5563;
+        font-weight: 500;
+    }
+
+    .summary-row .val {
+        color: #111827;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .summary-row.subtotal-row {
+        border-bottom: 1px solid #E5E7EB;
+        padding-bottom: 7px;
+        margin-bottom: 6px;
+    }
+
+    .summary-row.subtotal-row .lbl,
+    .summary-row.subtotal-row .val {
+        font-weight: 700;
+        color: #111827;
+    }
+
+    .highlight-summary {
+        background-color: #FEF2F2;
+        border-left: 4px solid #DC2626;
+        border-radius: 0 4px 4px 0;
+        padding: 8px 10px;
+        margin-top: 4px;
+    }
+
+    .highlight-line {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        padding: 2px 0;
+    }
+
+    .highlight-line.due-now .lbl {
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: #991B1B;
+    }
+
+    .highlight-line.due-now .val {
+        font-size: 14px;
+        font-weight: 800;
+        color: #DC2626;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .highlight-line.remaining {
+        margin-top: 4px;
+        padding-top: 5px;
+        border-top: 1px solid #FECACA;
+    }
+
+    .highlight-line.remaining .lbl {
+        font-size: 10.5px;
+        font-weight: 600;
+        color: #4B5563;
+    }
+
+    .highlight-line.remaining .val {
+        font-size: 11.5px;
+        font-weight: 700;
+        color: #111827;
+        font-variant-numeric: tabular-nums;
+    }
+
+    /* ══════════ PINNED BOTTOM FOOTER ══════════ */
+    .footer-pinned {
+        margin-top: auto;
+        padding-top: 14px;
+        border-top: 1px solid #E5E7EB;
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-end;
+        gap: 20px;
+        flex-shrink: 0;
+    }
+
+    .payment-info-block {
+        flex: 1;
+    }
+
+    .payment-header {
+        font-size: 11px;
+        font-weight: 700;
+        font-style: italic;
+        color: #111827;
+        display: inline-block;
+        padding-bottom: 3px;
+        border-bottom: 2px solid #DC2626;
+        margin-bottom: 8px;
+        letter-spacing: 0.02em;
+    }
+
+    .payment-ways-grid {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 14px 22px;
+    }
+
+    .payment-way-card {
+        min-width: 145px;
+    }
+
+    .way-network {
+        font-size: 10.5px;
+        font-weight: 700;
+        color: #DC2626;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        margin-bottom: 2px;
+    }
+
+    .way-line {
+        font-size: 10px;
+        color: #374151;
+        line-height: 1.4;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .way-line span {
+        color: #6B7280;
+        font-weight: 500;
+        margin-right: 4px;
+    }
+
+    .footer-right {
+        text-align: right;
+        min-width: 175px;
+        flex-shrink: 0;
+    }
+
+    .thank-you {
+        font-size: 11.5px;
+        font-weight: 700;
+        color: #111827;
+        margin-bottom: 18px;
+    }
+
+    .signature-line {
+        border-top: 1px solid #18181B;
+        padding-top: 4px;
+        font-size: 9px;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: #6B7280;
+        font-weight: 600;
+    }
+</style>
+</head>
+<body>
+
+<div class="page">
+    <div class="content-top">
+
+        <!-- ══════════ HEADER ROW ══════════ -->
+        <header class="header">
+            <div class="company-block">
+                <div class="logo-wrap">
+                    {% if logo_data_uri %}
+                        <img src="{{ logo_data_uri }}" alt="{{ company.company_name|default:'Company' }} Logo">
+                    {% elif company.company_logo %}
+                        <div class="logo-monogram">{{ company.company_name|first|upper|default:"C" }}</div>
+                    {% else %}
+                        <div class="logo-monogram">{{ company.company_name|first|upper|default:"C" }}</div>
+                    {% endif %}
+                </div>
+
+    
+                <div class="company-meta">
+                    {% if company.company_address %}
+                        <div>{{ company.company_address|default:"" }}</div>
+                    {% endif %}
+                    <div class="company-meta-line">
+                        {% if company.company_phone %}
+                            <span><strong>Tel:</strong> {{ company.company_phone|default:"" }}</span>
+                        {% endif %}
+                        {% if company.company_email %}
+                            <span><strong>Email:</strong> {{ company.company_email|default:"" }}</span>
+                        {% endif %}
+                    </div>
+                    {% if company.company_website or company.company_tin_number %}
+                    <div class="company-meta-line">
+                        {% if company.company_website %}
+                            <span><strong>Web:</strong> {{ company.company_website }}</span>
+                        {% endif %}
+                        {% if company.company_tin_number %}
+                            <span><strong>TIN:</strong> {{ company.company_tin_number }}</span>
+                        {% endif %}
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="invoice-title-block">
+                <div class="doc-title {% if invoice.invoice_type == 'PROFORMA_INVOICE' %}is-proforma{% endif %}">
+                    {% if invoice.invoice_type == "PROFORMA_INVOICE" %}Proforma Invoice{% else %}Invoice{% endif %}
+                </div>
+                <div class="invoice-no">Invoice No. {{ invoice.invoice_code }}</div>
+                <div class="invoice-date"><strong>Issue Date:</strong> {{ invoice.created_at|date:"M d, Y" }}</div>
+            </div>
+        </header>
+
+        <!-- ══════════ BILLED TO & PROJECT META ROW ══════════ -->
+        <section class="meta-row">
+            <div class="billed-to">
+                <div class="section-eyebrow">Billed to:</div>
+                <div class="client-name">{{ customer.client_name|default:"Customer" }}</div>
+                {% if customer.client_company %}
+                    <div class="client-company">{{ customer.client_company }}</div>
+                {% endif %}
+                {% if customer.client_phone %}
+                    <div class="meta-detail">{{ customer.client_phone }}</div>
+                {% endif %}
+                {% if customer.client_email %}
+                    <div class="meta-detail">{{ customer.client_email }}</div>
+                {% endif %}
+            </div>
+
+            <div class="project-meta">
+                <div class="section-eyebrow">Project Details:</div>
+                <div class="project-grid">
+                    <span class="lbl">Project</span>
+                    <span class="val">{{ project.title }}</span>
+
+                    {% if project.project_code %}
+                    <span class="lbl">Project Code</span>
+                    <span class="val">{{ project.project_code }}</span>
+                    {% endif %}
+
+                    <span class="lbl">Currency</span>
+                    <span class="val">{{ project.currency|default:invoice.currency }}</span>
+
+                    {% if project.start_date %}
+                    <span class="lbl">Start Date</span>
+                    <span class="val">{{ project.start_date|date:"M d, Y" }}</span>
+                    {% endif %}
+
+                    {% if project.due_date %}
+                    <span class="lbl">Due Date</span>
+                    <span class="val">{{ project.due_date|date:"M d, Y" }}</span>
+                    {% endif %}
+                </div>
+            </div>
+        </section>
+
+        <!-- ══════════ MINIMALIST HIGH-CONTRAST TABLE ══════════ -->
+        <section class="items-wrap">
+            <table class="items">
+                <thead>
+                    <tr>
+                        <th style="width: 48%;">Item</th>
+                        <th class="num" style="width: 19%;">Price</th>
+                        <th class="num" style="width: 11%;">QTY</th>
+                        <th class="num" style="width: 22%;">Total</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in items %}
+                    <tr>
+                        <td><div class="item-title">{{ item.title|default:"Item" }}</div></td>
+                        <td class="num">{{ item.unit_price|floatformat:"2" }} {{ invoice.currency }}</td>
+                        <td class="num">{{ item.quantity|floatformat:"-1" }}</td>
+                        <td class="num item-total">{{ item.total|floatformat:"2" }} {{ invoice.currency }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="4" class="empty-cell">No line items in this invoice.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </section>
+
+        <!-- ══════════ SCOPE / PROGRESS & RIGHT FINANCIAL SUMMARY ══════════ -->
+        <section class="lower-split">
+            <div class="lower-left">
+                {% if project.project_scope.exists %}
+                <div class="scope-box">
+                    <div class="section-eyebrow">Project Scope</div>
+                    <ul class="scope-list">
+                        {% for scope in project.project_scope.all %}
+                        <li>
+                            <span class="scope-dot"></span>
+                            <span>{{ scope.scope_name }}</span>
+                            {% if scope.is_completed %}
+                                <span class="scope-done">Completed</span>
+                            {% endif %}
+                        </li>
+                        {% endfor %}
+                    </ul>
+                </div>
+                {% endif %}
+
+                {% if project_cost > 0 %}
+                <div class="progress-box">
+                    <div class="progress-header">
+                        <span class="lbl">Payment Progress</span>
+                        <span class="pct">{% widthratio previous_paid|add:paid_amount project_cost 100 %}%</span>
+                    </div>
+                    <div class="progress-track">
+                        <div class="progress-fill" style="width: {% widthratio previous_paid|add:paid_amount project_cost 100 %}%;"></div>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="summary-box">
+                <div class="summary-row">
+                    <span class="lbl">Project Cost</span>
+                    <span class="val">{{ project_cost|floatformat:"2" }} {{ project.currency|default:invoice.currency }}</span>
+                </div>
+
+                {% if previous_paid %}
+                <div class="summary-row">
+                    <span class="lbl">Previous Paid</span>
+                    <span class="val">{{ previous_paid|floatformat:"2" }} {{ invoice.currency }}</span>
+                </div>
+                {% endif %}
+
+                <div class="summary-row subtotal-row">
+                    <span class="lbl">Subtotal / Total Amount</span>
+                    <span class="val">{{ total_amount|floatformat:"2" }} {{ invoice.currency }}</span>
+                </div>
+
+                <div class="highlight-summary">
+                    <div class="highlight-line due-now">
+                        <span class="lbl">Amount Due / Paid</span>
+                        <span class="val">{{ paid_amount|default:"0.00"|floatformat:"2" }} {{ invoice.currency }}</span>
+                    </div>
+                    <div class="highlight-line remaining">
+                        <span class="lbl">Remaining Balance</span>
+                        <span class="val">{{ final_remaining|floatformat:"2" }} {{ invoice.currency }}</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </div>
+
+    <!-- ══════════ PINNED BOTTOM FOOTER (PAYMENT INFORMATION) ══════════ -->
+    <footer class="footer-pinned">
+        <div class="payment-info-block">
+            {% if payment_ways %}
+            <div class="payment-header">Payment Information:</div>
+            <div class="payment-ways-grid">
+                {% for way in payment_ways %}
+                <div class="payment-way-card">
+                    <div class="way-network">{{ way.payment_network }}</div>
+                    <div class="way-line"><span>Account Name:</span>{{ way.account_name }}</div>
+                    <div class="way-line"><span>Account No:</span>{{ way.account_number }}</div>
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+        </div>
+
+        <div class="footer-right">
+            <div class="thank-you">Thank You for Your Business!</div>
+            <div class="signature-line">Authorized System-Generated Document</div>
+        </div>
+    </footer>
+</div>
+
+</body>
+</html>
+

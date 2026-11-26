@@ -1,0 +1,541 @@
+{# templates/receipts/receipt_pdf.html — 80mm thermal POS roll receipt (Playwright / Chromium) #}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Receipt {{ receipt.receipt_code }}</title>
+<style>
+  /* Do NOT set a page size here: Playwright's page.pdf(width=80mm, height=auto-measured) controls it. */
+  @page {
+    margin: 0;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  :root {
+    --ink: #111111;
+    --ink-soft: #444444;
+    --ink-faint: #777777;
+    --rule: #999999;
+    --sans: 'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif;
+    --mono: 'JetBrains Mono', 'Roboto Mono', 'Courier New', 'Liberation Mono', 'DejaVu Sans Mono', monospace;
+  }
+
+  html, body {
+    width: 80mm;
+    background: #ffffff;
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 11px;
+    line-height: 1.4;
+  }
+
+  /* ===== ZIG-ZAG THERMAL PAPER EDGES (pure CSS / inline SVG, vector) ===== */
+  .zigzag {
+    width: 100%;
+    height: 7px;
+    background-repeat: repeat-x;
+    background-size: 12px 7px;
+  }
+  .zigzag.top {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='7'%3E%3Cpath d='M0 0h12L6 7z' fill='%23111111'/%3E%3C/svg%3E");
+  }
+  .zigzag.bottom {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='7'%3E%3Cpath d='M0 7h12L6 0z' fill='%23111111'/%3E%3C/svg%3E");
+  }
+
+  .paper {
+    width: 80mm;
+    padding: 4mm 4.5mm 3mm;
+  }
+
+  .mono { font-family: var(--mono); }
+
+  /* ===== DIVIDERS ===== */
+  .dash {
+    border: none;
+    border-top: 1px dashed var(--rule);
+    margin: 8px 0;
+  }
+  .dash.heavy {
+    border-top: 2px dashed var(--ink);
+  }
+  .dotted {
+    border: none;
+    border-top: 1px dotted var(--rule);
+    margin: 5px 0;
+  }
+
+  /* ===== HEADER ===== */
+  .header {
+    text-align: center;
+  }
+  .logo {
+    display: block;
+    margin: 0 auto 6px;
+    width: auto;
+    height: auto;
+    max-width: 60mm;
+    max-height: 45px;
+    object-fit: contain;
+    filter: grayscale(100%) contrast(1.25);
+  }
+  .logo-fallback {
+    display: inline-block;
+    width: 42px;
+    height: 42px;
+    line-height: 38px;
+    text-align: center;
+    border: 3px solid var(--ink);
+    border-radius: 6px;
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 22px;
+    font-weight: 900;
+    margin-bottom: 6px;
+  }
+  .company-name {
+    font-size: 14px;
+    font-weight: 900;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    line-height: 1.25;
+    word-break: break-word;
+  }
+  .company-line {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--ink-soft);
+    margin-top: 2px;
+    line-height: 1.35;
+    word-break: break-word;
+  }
+  .company-line strong {
+    color: var(--ink);
+    font-weight: 800;
+  }
+
+  .banner {
+    margin: 9px 0 0;
+    padding: 5px 0;
+    border-top: 2px solid var(--ink);
+    border-bottom: 2px solid var(--ink);
+    text-align: center;
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+  }
+
+  /* ===== SECTION TITLES ===== */
+  .sec-title {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--mono);
+    font-size: 9.5px;
+    font-weight: 800;
+    letter-spacing: 1.6px;
+    text-transform: uppercase;
+    color: var(--ink);
+    margin: 0 0 6px;
+  }
+  .sec-title::before,
+  .sec-title::after {
+    content: "";
+    flex: 1;
+    border-top: 1px dashed var(--rule);
+  }
+
+  /* ===== KEY / VALUE ROWS ===== */
+  .row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 3px 0;
+  }
+  .row + .row {
+    border-top: 1px dotted #c4c4c4;
+  }
+  .k {
+    flex: 0 0 auto;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+    padding-top: 1px;
+    white-space: nowrap;
+  }
+  .v {
+    flex: 1 1 auto;
+    min-width: 0;
+    text-align: right;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--ink);
+    word-break: break-word;
+    overflow-wrap: anywhere;
+  }
+  .v.big {
+    font-size: 11.5px;
+    font-weight: 800;
+  }
+  .v .sub {
+    display: block;
+    font-weight: 600;
+    font-size: 9.5px;
+    color: var(--ink-soft);
+    margin-top: 1px;
+  }
+
+  /* stacked variant for long values (client / project) */
+  .row.stack {
+    display: block;
+  }
+  .row.stack .k {
+    display: block;
+    margin-bottom: 1px;
+  }
+  .row.stack .v {
+    display: block;
+    text-align: left;
+    font-family: var(--sans);
+    font-size: 11.5px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.2px;
+  }
+
+  /* ===== ITEMIZED LIST ===== */
+  .desc-title {
+    font-size: 11.5px;
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 0.2px;
+    line-height: 1.3;
+    word-break: break-word;
+  }
+  .tag {
+    display: inline-block;
+    font-family: var(--mono);
+    font-size: 8px;
+    font-weight: 800;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    border: 1.5px solid var(--ink);
+    border-radius: 3px;
+    padding: 0 4px;
+    margin-right: 4px;
+    vertical-align: middle;
+    position: relative;
+    top: -1px;
+  }
+  .items {
+    list-style: none;
+    margin: 6px 0 0;
+    padding: 0;
+  }
+  .items li {
+    position: relative;
+    padding: 2px 0 2px 17px;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    font-weight: 600;
+    line-height: 1.4;
+    word-break: break-word;
+    overflow-wrap: anywhere;
+  }
+  /* CSS-drawn checkmark: no font dependency */
+  .items li::before {
+    content: "";
+    position: absolute;
+    left: 4px;
+    top: 4px;
+    width: 4px;
+    height: 8px;
+    border: solid var(--ink);
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+  }
+
+  /* ===== HERO TOTAL (CRDB / NMB SLIP STYLE) ===== */
+  .total-box {
+    border: 2px solid var(--ink);
+    margin-top: 2px;
+  }
+  .total-head {
+    background: var(--ink);
+    color: #ffffff;
+    text-align: center;
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    padding: 4px 0 4px 3px;
+  }
+  .total-body {
+    padding: 9px 6px 8px;
+    text-align: center;
+  }
+  .total-amount {
+    font-family: var(--mono);
+    font-size: 21px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+    line-height: 1.15;
+    word-break: break-word;
+  }
+  .total-amount .cur {
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    margin-right: 3px;
+  }
+  .words-label {
+    margin-top: 7px;
+    font-size: 8px;
+    font-weight: 700;
+    letter-spacing: 1.4px;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+  }
+  .words {
+    margin-top: 1px;
+    font-family: var(--mono);
+    font-size: 9.5px;
+    font-weight: 700;
+    line-height: 1.35;
+    text-transform: uppercase;
+    word-break: break-word;
+  }
+
+  /* ===== PAID / VERIFIED STAMP ===== */
+  .stamp-wrap {
+    text-align: center;
+    padding: 10px 0 6px;
+  }
+  .stamp {
+    display: inline-block;
+    border: 2px solid var(--ink);
+    outline: 1px solid var(--ink);
+    outline-offset: 2px;
+    border-radius: 4px;
+    padding: 3px 12px 3px 14px;
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 2.5px;
+    text-transform: uppercase;
+    transform: rotate(-4deg);
+  }
+  .stamp .slash {
+    margin: 0 3px;
+    font-weight: 400;
+  }
+
+  /* ===== FOOTER & BARCODE ===== */
+  .footer {
+    text-align: center;
+  }
+  .thanks {
+    font-size: 11.5px;
+    font-weight: 900;
+    letter-spacing: 1.6px;
+    text-transform: uppercase;
+  }
+  .footer-note {
+    margin-top: 3px;
+    font-size: 9px;
+    color: var(--ink-soft);
+    line-height: 1.4;
+  }
+  .footer-note strong {
+    color: var(--ink);
+  }
+  .barcode-wrap {
+    margin-top: 10px;
+    text-align: center;
+  }
+  .barcode {
+    display: block;
+    margin: 0 auto 4px;
+    max-width: 65mm;
+    width: auto;
+    height: auto;
+    image-rendering: pixelated;
+  }
+  .barcode-code {
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 2.5px;
+    word-break: break-all;
+  }
+  .verify-note {
+    margin-top: 7px;
+    font-family: var(--mono);
+    font-size: 8px;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+    line-height: 1.5;
+  }
+  .end-mark {
+    margin-top: 8px;
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 2px;
+    color: var(--ink-soft);
+  }
+</style>
+</head>
+<body>
+
+  <div class="zigzag top"></div>
+
+  <div class="paper">
+
+    <!-- ===== HEADER: LOGO + COMPANY ===== -->
+    <div class="header">
+      {% if logo_data_uri %}
+        <img class="logo" src="{{ logo_data_uri }}" alt="{{ company.company_name|default:'Logo' }}" />
+      {% else %}
+        <span class="logo-fallback">{{ company.company_name|default:"C"|slice:":1"|upper }}</span>
+      {% endif %}
+
+      {% if company.company_address %}
+        <div class="company-line">{{ company.company_address }}</div>
+      {% endif %}
+      {% if company.company_phone %}
+        <div class="company-line">Tel: {{ company.company_phone }}</div>
+      {% endif %}
+      {% if company.company_tin_number %}
+        <div class="company-line"><strong>TIN: {{ company.company_tin_number }}</strong></div>
+      {% endif %}
+    </div>
+
+    <div class="banner">*** Official Payment Receipt ***</div>
+
+    <!-- ===== TRANSACTION / FISCAL METADATA ===== -->
+    <div style="height:8px"></div>
+    <div class="sec-title">Transaction</div>
+
+    <div class="row">
+      <span class="k">Receipt No</span>
+      <span class="v big">{{ receipt.receipt_code }}</span>
+    </div>
+    <div class="row">
+      <span class="k">Date &amp; Time</span>
+      <span class="v">{{ paid_at_display }}</span>
+    </div>
+    {% if invoice %}
+    <div class="row">
+      <span class="k">Invoice No</span>
+      <span class="v">{{ invoice.invoice_code }}</span>
+    </div>
+    {% endif %}
+    <div class="row">
+      <span class="k">Method</span>
+      <span class="v">
+        {{ payment.method_used|default:"—" }}
+        {% if payment.reference_number %}
+          <span class="sub">Ref: {{ payment.reference_number }}</span>
+        {% endif %}
+      </span>
+    </div>
+    <div class="row">
+      <span class="k">Status</span>
+      <span class="v">&#10003; SUCCESSFUL</span>
+    </div>
+
+    <hr class="dash" />
+
+    <!-- ===== CUSTOMER / PROJECT ===== -->
+    <div class="sec-title">Customer</div>
+
+    <div class="row stack">
+      <span class="k">Paid By</span>
+      <span class="v">{{ client.full_name|default:"Valued Customer" }}</span>
+    </div>
+    {% if project %}
+    <div class="row stack">
+      <span class="k">Project</span>
+      <span class="v">{{ project.title }}</span>
+    </div>
+    {% endif %}
+
+    <hr class="dash" />
+
+  <!-- ===== ITEMIZED BREAKDOWN ===== -->
+  <div class="sec-title">Item{{ items_paid|length|pluralize }} Paid</div>
+  {% if items_paid %}
+    <ul class="items">
+      {% for item in items_paid %}
+        <li>{{ item }}</li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+
+    <hr class="dash heavy" />
+
+    <!-- ===== HERO TOTAL ===== -->
+    <div class="total-box">
+      <div class="total-head">Total Paid</div>
+      <div class="total-body">
+        <div class="total-amount">
+          <span class="cur">{{ payment.currency }}</span>{{ payment.amount_paid|floatformat:"2" }}
+        </div>
+        {% if amount_in_words %}
+          <div class="words-label">Amount in words</div>
+          <div class="words">{{ amount_in_words }}</div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="stamp-wrap">
+      <span class="stamp">Paid<span class="slash">/</span>Verified</span>
+    </div>
+
+    <hr class="dash" />
+
+    <!-- ===== FOOTER & BARCODE ===== -->
+    <div class="footer">
+      <div class="thanks">Thank you for your business</div>
+      <div class="footer-note">
+        Issued by <strong>{{ company.company_name|default:"System" }}</strong>
+      </div>
+
+      {% if barcode_data_uri %}
+        <div class="barcode-wrap">
+          <img class="barcode" src="{{ barcode_data_uri }}" alt="Barcode {{ receipt.receipt_bar_code }}" />
+          <!-- <div class="barcode-code">{{ receipt.receipt_bar_code }}</div> -->
+        </div>
+      {% endif %}
+
+      <div class="verify-note">
+        System-generated receipt.<br>
+        Valid without signature or stamp.<br>
+        Keep this slip as proof of payment.
+      </div>
+
+      <div class="end-mark">- - - - - - - - - - - - - - -</div>
+    </div>
+
+  </div>
+
+  <div class="zigzag bottom"></div>
+
+</body>
+</html>
+
